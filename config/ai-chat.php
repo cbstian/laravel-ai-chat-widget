@@ -141,6 +141,10 @@ MD,
         ],
     ],
 
+    // Clase que implementa Cbstian\AiChat\Contracts\DescribesChatLinks. Vacío = links tal cual.
+    // Con valor, una cita numérica [1](url) se muestra como «1 · label» con tooltip y abre en otra pestaña.
+    'link_describer' => env('AI_CHAT_LINK_DESCRIBER') ?: null,
+
     // Compacta el historial que se reenvía al proveedor. No reescribe la base.
     // Un config publicado viejo no tiene esta clave: enabled se lee con default false.
     'history' => [

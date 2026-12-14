@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Descripción opcional de links (`ai-chat.link_describer`, contrato `DescribesChatLinks`, DTO `ChatLinkDescription`). La app dice qué es cada link de la respuesta; una cita numérica `[1](url)` se muestra como chip «1 · asunto» con tooltip y abre en otra pestaña, así la conversación no se pierde. Sin la clase configurada, nada cambia.
 - Soporte para Content-Security-Policy estricta. El JS del dictado ya no es un `<script>` inline: se sirve como archivo externo (`GET /ai-chat/assets/voice.js?id=<hash>`, ruta `ai-chat.voice-script`, sin middleware ni sesión) y la vista lo carga con `@assets` de Livewire, una vez por página y en el `<head>`. Funciona con `script-src 'self'` sin nonce y sin publicar vistas, también al navegar con `wire:navigate`.
 - `@aiChatStyles` y el `<script src>` del dictado llevan `nonce` cuando la app usa `Vite::useCspNonce()`.
 - Compactación opcional del historial reenviado al proveedor (`AI_CHAT_HISTORY`, default apagado). No reescribe `steps`. Oculta el preámbulo previo a una tool al streamear y al recargar.

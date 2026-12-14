@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Cbstian\AiChat\Livewire\AiChatWidget;
 use Cbstian\AiChat\Models\AiChatTurnLog;
 use Cbstian\AiChat\Tests\Fixtures\FakeChatAgent;
+use Cbstian\AiChat\Tests\Fixtures\InvoiceLinkDescriber;
 use Cbstian\AiChat\Tests\Fixtures\User;
 use Livewire\Livewire;
 
@@ -239,4 +240,45 @@ it('escapes raw html in assistant messages', function () {
         ])
         ->assertDontSee('<script>alert(1)</script>', false)
         ->assertSee('<script>alert(1)</script>');
+});
+
+it('shows described citations as readable chips that open in a new tab', function () {
+    config(['ai-chat.link_describer' => InvoiceLinkDescriber::class]);
+    $user = User::query()->create([
+        'name' => 'Seba',
+        'email' => 'cite-chip@example.test',
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test(AiChatWidget::class)
+        ->set('open', true)
+        ->set('messages', [
+            ['role' => 'assistant', 'content' => 'Pagada [1](/facturas/7) y ver [la otra](/facturas/8) o [guía](/guia).'],
+        ])
+        ->assertSee('class="pc-ai-chat__cite"', false)
+        ->assertSee('<span class="pc-ai-chat__cite-number">1</span>', false)
+        ->assertSee('Factura 7 de &lt;Andes&gt;', false)
+        ->assertSee('title="Cobranzas · 10-03-2024 12:00"', false)
+        ->assertSee('target="_blank" rel="noopener noreferrer" class="pc-ai-chat__cite"', false)
+        ->assertSee('la otra')
+        ->assertSee('<a href="/guia">', false);
+});
+
+it('leaves links untouched without a link describer', function () {
+    config(['ai-chat.link_describer' => null]);
+    $user = User::query()->create([
+        'name' => 'Seba',
+        'email' => 'cite-plain@example.test',
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test(AiChatWidget::class)
+        ->set('open', true)
+        ->set('messages', [
+            ['role' => 'assistant', 'content' => 'Pagada [1](/facturas/7).'],
+        ])
+        ->assertDontSee('pc-ai-chat__cite', false)
+        ->assertDontSee('target="_blank"', false);
 });

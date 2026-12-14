@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cbstian\AiChat\Livewire;
 
 use Cbstian\AiChat\Contracts\ChatDriver;
+use Cbstian\AiChat\Contracts\DescribesChatLinks;
+use Cbstian\AiChat\Dto\ChatLinkDescription;
 use Cbstian\AiChat\History\HistorySettings;
 use Cbstian\AiChat\History\PreToolTextBuffer;
 use Cbstian\AiChat\Mcp\McpToolCatalog;
@@ -292,6 +294,7 @@ class AiChatWidget extends Component
         }
 
         $this->openExternalMarkdownLinks($root);
+        $this->describeMarkdownLinks($document, $root);
         $this->wrapMarkdownTables($document, $root);
 
         $root->setAttribute('class', 'pc-ai-chat__md');
@@ -312,6 +315,94 @@ class AiChatWidget extends Component
             $anchor->setAttribute('target', '_blank');
             $anchor->setAttribute('rel', 'noopener noreferrer');
         }
+    }
+
+    /**
+     * Si la app configuró ai-chat.link_describer, una cita numérica se muestra como chip
+     * «número · label» con tooltip, y el link abre en otra pestaña para no perder la conversación.
+     */
+    private function describeMarkdownLinks(DOMDocument $document, DOMElement $root): void
+    {
+        $describer = $this->linkDescriber();
+        $user = Auth::user();
+
+        if (! $describer instanceof DescribesChatLinks || ! $user instanceof Authenticatable) {
+            return;
+        }
+
+        $anchors = [];
+
+        foreach ($root->getElementsByTagName('a') as $anchor) {
+            if ($anchor->getAttribute('href') !== '') {
+                $anchors[] = $anchor;
+            }
+        }
+
+        if ($anchors === []) {
+            return;
+        }
+
+        $hrefs = array_values(array_unique(array_map(fn (DOMElement $anchor): string => $anchor->getAttribute('href'), $anchors)));
+
+        try {
+            $descriptions = $describer->describe($hrefs, $user, $this->context);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return;
+        }
+
+        foreach ($anchors as $anchor) {
+            $description = $descriptions[$anchor->getAttribute('href')] ?? null;
+
+            if (! $description instanceof ChatLinkDescription) {
+                continue;
+            }
+
+            if ($description->title !== null && $description->title !== '') {
+                $anchor->setAttribute('title', $description->title);
+            }
+
+            if ($description->newTab) {
+                $anchor->setAttribute('target', '_blank');
+                $anchor->setAttribute('rel', 'noopener noreferrer');
+            }
+
+            $text = trim($anchor->textContent);
+
+            if (preg_match('/\A\[?(\d{1,3})\]?\z/', $text, $match) !== 1 || trim($description->label) === '') {
+                continue;
+            }
+
+            while ($anchor->firstChild instanceof DOMNode) {
+                $anchor->removeChild($anchor->firstChild);
+            }
+
+            $number = $document->createElement('span');
+            $number->setAttribute('class', 'pc-ai-chat__cite-number');
+            $number->appendChild($document->createTextNode($match[1]));
+
+            $label = $document->createElement('span');
+            $label->setAttribute('class', 'pc-ai-chat__cite-label');
+            $label->appendChild($document->createTextNode(mb_strimwidth(trim($description->label), 0, 60, '…')));
+
+            $anchor->appendChild($number);
+            $anchor->appendChild($label);
+            $anchor->setAttribute('class', trim($anchor->getAttribute('class').' pc-ai-chat__cite'));
+        }
+    }
+
+    private function linkDescriber(): ?DescribesChatLinks
+    {
+        $class = config('ai-chat.link_describer');
+
+        if (! is_string($class) || $class === '' || ! class_exists($class)) {
+            return null;
+        }
+
+        $describer = app($class);
+
+        return $describer instanceof DescribesChatLinks ? $describer : null;
     }
 
     private function wrapMarkdownTables(DOMDocument $document, DOMElement $root): void

@@ -161,6 +161,10 @@ Opcional y apagado por defecto (`AI_CHAT_HISTORY`). Al leer hacia el proveedor, 
 
 Si el config ya está publicado, copia el bloque `history` de `config/ai-chat.php` del paquete. `mergeConfigFrom` no lo agrega solo, y el env no alcanza sin esa clave. Claves, la heurística de 160 caracteres, el presupuesto estimado y cómo probar `dev-cursor/history-compaction` están en [HISTORY.md](HISTORY.md).
 
+## Links descritos (citas legibles)
+
+Opcional. Si las respuestas citan registros con links numerados (`[1](https://app.test/facturas/7)`), la app puede describirlos para que se vean como un chip «1 · Factura 7» con tooltip. Implementa `Cbstian\AiChat\Contracts\DescribesChatLinks` (recibe los hrefs únicos de la respuesta, el usuario y el `context` del widget, y devuelve un `ChatLinkDescription` por href) y apúntala en `ai-chat.link_describer` o `AI_CHAT_LINK_DESCRIBER`. La app filtra por permisos: describe solo lo que el usuario puede ver. Los links descritos abren en otra pestaña (`newTab: false` lo evita), así la conversación del widget no se pierde. Si el config ya está publicado, agrega la clave `link_describer`.
+
 ## Agente y tools del LLM
 
 El driver no llama al provider por su cuenta. Resuelve `ai-chat.agent`, llama `make($user, $context)` y espera un objeto con `stream()`. Para conversaciones de más de un turno el agente tiene que usar el trait `RemembersConversations` de `laravel/ai` (`continue()` y `forUser()`). El timeout del stream es 120 segundos.
